@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGA - Control de Pensum de Arquitectura</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root[data-theme="light"] {
+            --bg-main: #f8f9fa;
+            --bg-card: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --year-1: #eff6ff; --year-1-border: #bfdbfe;
+            --year-2: #f0fdf4; --year-2-border: #bbf7d0;
+            --year-3: #fffbeb; --year-3-border: #fde68a;
+            --year-4: #faf5ff; --year-4-border: #e9d5ff;
+            --year-5: #fff5f5; --year-5-border: #feb2b2;
+        }
+
+        :root[data-theme="dark"] {
+            --bg-main: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --primary: #3b82f6;
+            --primary-hover: #60a5fa;
+            --success: #22c55e;
+            --danger: #f43f5e;
+            --warning: #fbbf24;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.5);
+            --year-1: #172554; --year-1-border: #1e3a8a;
+            --year-2: #064e3b; --year-2-border: #065f46;
+            --year-3: #451a03; --year-3-border: #78350f;
+            --year-4: #4c1d95; --year-4-border: #581c87;
+            --year-5: #4c0519; --year-5-border: #701a75;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: background-color 0.3s, border-color 0.3s; }
+        body { background-color: var(--bg-main); color: var(--text-main); min-height: 100vh; overflow-x: hidden; }
+
+        /* Auth Screen */
+        .auth-container { max-width: 450px; margin: 60px auto; padding: 2.5rem; background: var(--bg-card); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+        .auth-title { font-size: 1.8rem; font-weight: 700; text-align: center; margin-bottom: 1.5rem; color: var(--primary); }
+        .form-group { margin-bottom: 1.25rem; }
+        .form-group label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-muted); }
+        .form-control { width: 100%; padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); font-size: 1rem; }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+        .btn { width: 100%; padding: 0.75rem 1rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: var(--border); color: var(--text-main); }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-danger:hover { opacity: 0.9; }
+        .auth-toggle { text-align: center; margin-top: 1rem; font-size: 0.875rem; color: var(--text-muted); cursor: pointer; text-decoration: underline; }
+
+        /* Dashboard Layout */
+        #app-layout { display: none; grid-template-columns: 280px 1fr; min-height: 100vh; }
+        sidebar { background: var(--bg-card); border-right: 1px solid var(--border); padding: 2rem 1.5rem; display: flex; flex-direction: column; gap: 2rem; }
+        main { padding: 2rem; max-width: 1400px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 2rem; }
+
+        /* User Profile Component */
+        .profile-box { text-align: center; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); position: relative; }
+        .avatar-container { width: 100px; height: 100px; margin: 0 auto 1rem; position: relative; border-radius: 50%; border: 3px solid var(--primary); overflow: hidden; background: #e2e8f0; }
+        .avatar-container img { width: 100%; height: 100%; object-fit: cover; }
+        .avatar-upload-btn { position: absolute; bottom: 0; right: 0; background: var(--primary); color: white; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid var(--bg-card); font-size: 0.8rem; }
+        .profile-box h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+        .profile-box p { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* Navigation Top Bar */
+        .top-bar { display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); padding: 1rem 1.5rem; border-radius: 12px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+        .search-filter-box { display: flex; gap: 1rem; flex-wrap: wrap; width: 100%; max-width: 800px; }
+        .search-wrapper { position: relative; flex: 1; min-width: 200px; }
+        .search-wrapper i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .search-wrapper input { padding-left: 2.5rem; }
+
+        /* KPI Grid */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; }
+        .kpi-card { background: var(--bg-card); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border); box-shadow: var(--shadow); position: relative; overflow: hidden; }
+        .kpi-card h4 { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+        .kpi-card .value { font-size: 1.75rem; font-weight: 700; color: var(--text-main); }
+        .kpi-card .icon-decor { position: absolute; right: 1rem; bottom: 1rem; font-size: 2.5rem; color: var(--border); opacity: 0.5; }
+
+        /* Progress Bar */
+        .progress-container { background: var(--bg-card); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+        .progress-info { display: flex; justify-content: space-between; margin-bottom: 0.75rem; font-weight: 600; }
+        .progress-bar-bg { background: var(--border); height: 12px; border-radius: 6px; overflow: hidden; }
+        .progress-bar-fill { background: linear-gradient(90deg, var(--primary), var(--success)); height: 100%; width: 0%; transition: width 0.5s ease-out; }
+
+        /* Accordion Structure */
+        .year-section { margin-bottom: 1.5rem; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); }
+        .year-header { padding: 1rem 1.5rem; font-weight: 700; font-size: 1.1rem; display: flex; justify-content: space-between; align-items: center; }
+        .semester-accordion { border-top: 1px solid var(--border); }
+        .sem-header { background: var(--bg-card); padding: 1rem 1.5rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 1rem; border-bottom: 1px solid var(--border); }
+        .sem-header:hover { opacity: 0.9; }
+        .sem-content { display: none; padding: 1.5rem; background: var(--bg-card); overflow-x: auto; }
+        .sem-content.active { display: block; }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; text-align: left; min-width: 600px; }
+        th { padding: 0.75rem 1rem; color: var(--text-muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; border-bottom: 2px solid var(--border); }
+        td { padding: 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+
+        /* Badges & Inputs */
+        .badge { padding: 0.25rem 0.75rem; border-radius: 50px; font-size: 0.8rem; font-weight: 600; display: inline-block; }
+        .badge-success { background: rgba(16,185,129,0.15); color: var(--success); }
+        .badge-danger { background: rgba(239,68,68,0.15); color: var(--danger); }
+        .badge-pending { background: rgba(148,163,184,0.15); color: var(--text-muted); }
+
+        .grade-input { width: 80px; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); font-weight: 600; text-align: center; background: var(--bg-main); color: var(--text-main); }
+
+        /* Analytics Panels */
+        .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 1.5rem; margin-top: 1rem; }
+        .chart-card { background: var(--bg-card); border: 1px solid var(--border); padding: 1.5rem; border-radius: 12px; box-shadow: var(--shadow); min-height: 320px; }
+
+        /* Toast Notifications */
+        .toast-container { position: fixed; bottom: 2rem; right: 2rem; display: flex; flex-direction: column; gap: 0.75rem; z-index: 9999; }
+        .toast { padding: 1rem 1.5rem; border-radius: 8px; color: #fff; font-weight: 500; box-shadow: var(--shadow); display: flex; align-items: center; gap: 0.75rem; animation: slideIn 0.3s forwards; }
+        .toast-success { background: var(--success); }
+        .toast-danger { background: var(--danger); }
+        .toast-info { background: var(--primary); }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 1024px) {
+            #app-layout { grid-template-columns: 1fr; }
+            sidebar { display: none; }
+            .top-bar { flex-direction: column; gap: 1rem; }
+        }
+
+        @keyframes slideIn { from { transform: translateX(120%); } to { transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <div id="auth-screen" class="auth-container">
+        <h2 id="auth-title" class="auth-title">Iniciar Sesión</h2>
+        <form id="auth-form" onsubmit="event.preventDefault();">
+            <div class="form-group" id="profile-fields" style="display: none;">
+                <label>Nombre Completo</label>
+                <input type="text" id="auth-name" class="form-control" placeholder="Juan Pérez">
+                <label style="margin-top:0.75rem;">Carné Universitario</label>
+                <input type="text" id="auth-carnet" class="form-control" placeholder="2026-0123U">
+                <label style="margin-top:0.75rem;">Año de Ingreso</label>
+                <input type="number" id="auth-year" class="form-control" value="2026">
+            </div>
+            <div class="form-group">
+                <label>Correo Institucional</label>
+                <input type="email" id="auth-email" class="form-control" required placeholder="usuario@universidad.edu">
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" id="auth-password" class="form-control" required placeholder="••••••••">
+            </div>
+            <button type="submit" id="btn-auth-submit" class="btn btn-primary" style="margin-top: 1rem;">Entrar al Sistema</button>
+            <button type="button" id="btn-recovery" class="btn btn-secondary" style="margin-top: 0.5rem;">Recuperar Contraseña</button>
+        </form>
+        <p id="auth-toggle-text" class="auth-toggle">¿No tienes cuenta? Regístrate aquí</p>
+    </div>
+
+    <div id="app-layout">
+        <sidebar>
+            <div class="profile-box">
+                <div class="avatar-container">
+                    <img id="user-avatar" src="https://api.dicebear.com/7.x/initials/svg?seed=Architecture" alt="Avatar">
+                    <label class="avatar-upload-btn">
+                        <i class="fa-solid fa-camera"></i>
+                        <input type="file" id="avatar-input" style="display:none;" accept="image/*">
+                    </label>
+                </div>
+                <h3 id="lbl-user-name">Estudiante</h3>
+                <p id="lbl-user-email">correo@universidad.edu</p>
+                <p id="lbl-user-carnet" style="font-weight:600; margin-top:0.25rem;"></p>
+                <span id="lbl-last-mod" style="font-size:10px; display:block; margin-top:8px; color:var(--text-muted);">Sincronizado</span>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:0.75rem;">
+                <button class="btn btn-secondary" onclick="app.toggleTheme()"><i class="fa-solid fa-moon"></i> Cambiar Tema</button>
+                <button class="btn btn-secondary" onclick="app.exportData('pdf')"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</button>
+                <button class="btn btn-secondary" onclick="app.exportData('xlsx')"><i class="fa-solid fa-file-excel"></i> Exportar Excel</button>
+                <button class="btn btn-secondary" onclick="app.triggerBackup()"><i class="fa-solid fa-download"></i> Respaldar JSON</button>
+                <button class="btn btn-danger" style="margin-top:2rem;" onclick="app.logout()"><i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión</button>
+            </div>
+        </sidebar>
+
+        <main>
+            <div class="top-bar">
+                <div class="search-filter-box">
+                    <div class="search-wrapper">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="txt-search" class="form-control" placeholder="Buscar asignatura por nombre..." oninput="app.filterGrid()">
+                    </div>
+                    <select id="sel-filter-status" class="form-control" style="max-width:180px;" onchange="app.filterGrid()">
+                        <option value="all">Todos los estados</option>
+                        <option value="Aprobada">Aprobadas</option>
+                        <option value="Reprobada">Reprobadas</option>
+                        <option value="Pendiente">Pendientes</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="progress-container">
+                <div class="progress-info">
+                    <span id="lbl-progress-text">Progreso de la Carrera</span>
+                    <span id="lbl-progress-percent">0%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="progress-fill" class="progress-bar-fill"></div>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <h4>Promedio General</h4>
+                    <div class="value" id="kpi-gpa">0.0</div>
+                    <i class="fa-solid fa-graduation-cap icon-decor"></i>
+                </div>
+                <div class="kpi-card">
+                    <h4>Aprobadas</h4>
+                    <div class="value" id="kpi-passed" style="color:var(--success);">0</div>
+                    <i class="fa-solid fa-circle-check icon-decor"></i>
+                </div>
+                <div class="kpi-card">
+                    <h4>Reprobadas</h4>
+                    <div class="value" id="kpi-failed" style="color:var(--danger);">0</div>
+                    <i class="fa-solid fa-circle-xmark icon-decor"></i>
+                </div>
+                <div class="kpi-card">
+                    <h4>Pendientes</h4>
+                    <div class="value" id="kpi-pending">0</div>
+                    <i class="fa-solid fa-clock icon-decor"></i>
+                </div>
+            </div>
+
+            <div id="pensum-container"></div>
+
+            <div class="analytics-grid">
+                <div class="chart-card"><canvas id="chart-semesters"></canvas></div>
+                <div class="chart-card"><canvas id="chart-distribution"></canvas></div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        // Importación modular directa de Firebase Web SDK v10.x para ejecución garantizada en producción
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // ============================================================
+        // CONFIGURACIÓN DE FIREBASE
+        // Reemplaza estas constantes con las credenciales de TU proyecto
+        // (Firebase console -> Configuración del proyecto -> Tus apps -> SDK setup).
+        // Estos valores NO son secretos de seguridad (son públicos por diseño),
+        // la seguridad real la dan las Reglas de Firestore, no esta config.
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "REEMPLAZA_CON_TU_API_KEY",
+            authDomain: "tu-proyecto.firebaseapp.com",
+            projectId: "tu-proyecto",
+            storageBucket: "tu-proyecto.appspot.com",
+            messagingSenderId: "1234567890",
+            appId: "1:1234567890:web:abcdef0123456"
+        };
+
+        const fbApp = initializeApp(firebaseConfig);
+        const auth = getAuth(fbApp);
+        const db = getFirestore(fbApp);
+
+        // MAPEO COMPLETO DEL PENSUM OFICIAL EXIGIDO
+        const PENSUM_DATA = [
+            { ano: 1, sem: 1, color: "var(--year-1)", border: "var(--year-1-border)", materias: ["Fundamentos teóricos de la arquitectura", "Comunicación arquitectónica 1", "Composición arquitectónica", "Geometría descriptiva", "Lógica estructural y constructiva", "Matemáticas aplicadas 1"] },
+            { ano: 1, sem: 2, color: "var(--year-1)", border: "var(--year-1-border)", materias: ["Historia de la arquitectura y el urbanismo 1", "Comunicación arquitectónica 2", "Proyecto 1", "Física general", "Construcción 1", "Matemáticas aplicadas 2"] },
+            { ano: 2, sem: 3, color: "var(--year-2)", border: "var(--year-2-border)", materias: ["Inglés 1", "Historia de la arquitectura y el urbanismo 2", "Comunicación arquitectónica 3", "Proyecto arquitectónico 2", "Topografía", "Construcción 2", "Estructuras 1"] },
+            { ano: 2, sem: 4, color: "var(--year-2)", border: "var(--year-2-border)", materias: ["Inglés 2", "Historia de la arquitectura y el urbanismo 3", "Comunicación arquitectónica 4", "Proyecto arquitectónico 3", "Física de la arquitectura 1", "Construcción 3", "Estructuras 2"] },
+            { ano: 3, sem: 5, color: "var(--year-3)", border: "var(--year-3-border)", materias: ["Historia de la arquitectura y el urbanismo 4", "Comunicación arquitectónica 5", "Proyecto arquitectónico 4", "Física de la arquitectura 2", "Construcción 4", "Estructuras 3"] },
+            { ano: 3, sem: 6, color: "var(--year-3)", border: "var(--year-3-border)", materias: ["Cultura y sociedad", "Introducción al estudio del medio ambiente", "Proyecto arquitectónico 5", "Instalaciones técnicas 1", "Organización y administración de obras", "Estructuras 4"] },
+            { ano: 4, sem: 7, color: "var(--year-4)", border: "var(--year-4-border)", materias: ["El ambiente y la arquitectura", "Introducción al urbanismo y el territorio", "Proyecto arquitectónico 6", "Instalaciones técnicas 2", "Presupuesto y licitación", "Estructuras 5"] },
+            { ano: 4, sem: 8, color: "var(--year-4)", border: "var(--year-4-border)", materias: ["Estadística 1", "Sociología urbana", "Urbanismo 1", "Proyecto arquitectónico 7", "Metodología de la investigación", "Administración de proyectos de la construcción"] },
+            { ano: 5, sem: 9, color: "var(--year-5)", border: "var(--year-5-border)", materias: ["Teoría crítica de la arquitectura", "Sistemas de la información geográfica", "Urbanismo 2", "Proyecto arquitectónico 8", "Mantenimiento y rehabilitación de edificios"] },
+            { ano: 5, sem: 10, color: "var(--year-5)", border: "var(--year-5-border)", materias: ["Conservación del patrimonio", "La ciudad y el territorio", "Proyecto arquitectónico 9", "Seminario de diploma", "Gestión de la calidad total"] }
+        ];
+
+        // Genera un ID de documento seguro para Firestore a partir del nombre de la materia.
+        // btoa() puede producir '+', '/', '=' y '/' rompe la ruta del documento en Firestore,
+        // así que se reemplazan por caracteres seguros para URLs/IDs.
+        function sanitizeId(materia) {
+            return btoa(unescape(encodeURIComponent(materia)))
+                .replace(/\+/g, "-")
+                .replace(/\//g, "_")
+                .replace(/=/g, "");
+        }
+
+        class ArchitectureSyllabusApp {
+            constructor() {
+                this.currentUser = null;
+                this.academicRecords = {};
+                this.charts = {};
+                this.isSignUpMode = false;
+                this.initAuthListeners();
+                this.bindAuthDOM();
+            }
+
+            // CORE DE AUTENTICACIÓN Y CICLO DE VIDA DEL USUARIO
+            bindAuthDOM() {
+                document.getElementById("auth-toggle-text").addEventListener("click", () => {
+                    this.isSignUpMode = !this.isSignUpMode;
+                    document.getElementById("auth-title").innerText = this.isSignUpMode ? "Crear Cuenta Institucional" : "Iniciar Sesión";
+                    document.getElementById("profile-fields").style.display = this.isSignUpMode ? "block" : "none";
+                    document.getElementById("btn-recovery").style.display = this.isSignUpMode ? "none" : "block";
+                    document.getElementById("auth-toggle-text").innerText = this.isSignUpMode ? "¿Ya tienes cuenta? Conéctate" : "¿No tienes cuenta? Regístrate aquí";
+                });
+
+                document.getElementById("auth-form").addEventListener("submit", async (e) => {
+                    e.preventDefault();
+                    const email = document.getElementById("auth-email").value.trim();
+                    const password = document.getElementById("auth-password").value;
+
+                    try {
+                        if (this.isSignUpMode) {
+                            const name = document.getElementById("auth-name").value.trim();
+                            const carnet = document.getElementById("auth-carnet").value.trim();
+                            const year = document.getElementById("auth-year").value;
+
+                            if (!name || !carnet) throw new Error("Por favor completa los datos de perfil.");
+
+                            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                            await setDoc(doc(db, "users", userCredential.user.uid), {
+                                profile: { name, carnet, email, entryYear: year, photoUrl: "" }
+                            });
+                            this.showToast("Cuenta creada exitosamente.", "success");
+                        } else {
+                            await signInWithEmailAndPassword(auth, email, password);
+                            this.showToast("Sesión iniciada correctamente.", "success");
+                        }
+                    } catch (error) {
+                        this.showToast(error.message, "danger");
+                    }
+                });
+
+                document.getElementById("btn-recovery").addEventListener("click", async () => {
+                    const email = document.getElementById("auth-email").value.trim();
+                    if (!email) { this.showToast("Introduce tu correo para la recuperación.", "info"); return; }
+                    try {
+                        await sendPasswordResetEmail(auth, email);
+                        this.showToast("Correo de restauración enviado.", "info");
+                    } catch (err) { this.showToast(err.message, "danger"); }
+                });
+
+                document.getElementById("avatar-input").addEventListener("change", (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    if (!this.currentUser) {
+                        this.showToast("Debes iniciar sesión primero.", "danger");
+                        return;
+                    }
+                    this.resizeImageToDataUrl(file, 200, 200).then(async (dataUrl) => {
+                        document.getElementById("user-avatar").src = dataUrl;
+                        try {
+                            await setDoc(doc(db, "users", this.currentUser.uid), { profile: { photoUrl: dataUrl } }, { merge: true });
+                            this.showToast("Avatar actualizado y guardado.", "success");
+                        } catch (err) {
+                            this.showToast("No se pudo guardar el avatar en la nube.", "danger");
+                        }
+                    }).catch(() => this.showToast("No se pudo procesar la imagen.", "danger"));
+                });
+            }
+
+            // Redimensiona la imagen en el navegador antes de guardarla como base64,
+            // así el documento de Firestore no supera límites de tamaño.
+            resizeImageToDataUrl(file, maxW, maxH) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            let { width, height } = img;
+                            const ratio = Math.min(maxW / width, maxH / height, 1);
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+                            const canvas = document.createElement("canvas");
+                            canvas.width = width;
+                            canvas.height = height;
+                            canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+                            resolve(canvas.toDataURL("image/jpeg", 0.85));
+                        };
+                        img.onerror = reject;
+                        img.src = ev.target.result;
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            initAuthListeners() {
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        this.currentUser = user;
+                        document.getElementById("auth-screen").style.display = "none";
+                        document.getElementById("app-layout").style.display = "grid";
+                        await this.loadUserData();
+                    } else {
+                        this.currentUser = null;
+                        document.getElementById("auth-screen").style.display = "block";
+                        document.getElementById("app-layout").style.display = "none";
+                    }
+                });
+            }
+
+            async logout() {
+                if (confirm("¿Seguro que desea cerrar sesión de forma segura?")) {
+                    await signOut(auth);
+                }
+            }
+
+            // GESTIÓN DE DATOS EN LA NUBE - FIRESTORE LAYER
+            async loadUserData() {
+                const userDocRef = doc(db, "users", this.currentUser.uid);
+                const userDoc = await getDoc(userDocRef);
+
+                if (userDoc.exists()) {
+                    const data = userDoc.data();
+                    if (data.profile) {
+                        document.getElementById("lbl-user-name").innerText = data.profile.name || "Estudiante";
+                        document.getElementById("lbl-user-email").innerText = data.profile.email || this.currentUser.email;
+                        document.getElementById("lbl-user-carnet").innerText = `Carné: ${data.profile.carnet || 'N/A'}`;
+                        if (data.profile.photoUrl) {
+                            document.getElementById("user-avatar").src = data.profile.photoUrl;
+                        }
+                    }
+                }
+
+                // Carga subcolección de materias guardadas
+                const subjectsCol = collection(db, "users", this.currentUser.uid, "subjects");
+                const querySnapshot = await getDocs(subjectsCol);
+                this.academicRecords = {};
+                querySnapshot.forEach((docSnap) => {
+                    this.academicRecords[docSnap.id] = docSnap.data();
+                });
+
+                this.renderSyllabusGrid();
+                this.calculateAcademicMetrics();
+            }
+
+            // MOTOR DINÁMICO DE RENDERIZACIÓN DEL PENSUM (DOM)
+            renderSyllabusGrid() {
+                const container = document.getElementById("pensum-container");
+                container.innerHTML = "";
+
+                let currentYear = 0;
+                let currentYearDiv = null;
+
+                PENSUM_DATA.forEach((s) => {
+                    if (s.ano !== currentYear) {
+                        currentYear = s.ano;
+                        currentYearDiv = document.createElement("div");
+                        currentYearDiv.className = "year-section";
+                        currentYearDiv.style.backgroundColor = s.color;
+                        currentYearDiv.style.borderColor = s.border;
+
+                        const yHeader = document.createElement("div");
+                        yHeader.className = "year-header";
+                        yHeader.innerHTML = `<span><i class="fa-solid fa-calendar-days"></i> ${currentYear}° Año Académico</span> <span id="year-avg-${currentYear}" class="badge badge-pending">Promedio: --</span>`;
+                        currentYearDiv.appendChild(yHeader);
+                        container.appendChild(currentYearDiv);
+                    }
+
+                    const semAccordion = document.createElement("div");
+                    semAccordion.className = "semester-accordion";
+
+                    const semHeader = document.createElement("div");
+                    semHeader.className = "sem-header";
+                    semHeader.innerHTML = `<span>${s.sem}° Semestre</span> <i class="fa-solid fa-chevron-down"></i>`;
+
+                    const semContent = document.createElement("div");
+                    semContent.className = "sem-content";
+
+                    const table = document.createElement("table");
+                    table.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th>Asignatura</th>
+                                <th style="width:120px;">Nota</th>
+                                <th>Estado</th>
+                                <th>Última Modificación</th>
+                                <th style="width:100px;">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    `;
+
+                    const tbody = table.querySelector("tbody");
+
+                    s.materias.forEach((materia) => {
+                        const matId = sanitizeId(materia);
+                        const record = this.academicRecords[matId] || { grade: "", status: "Pendiente", date: "--" };
+
+                        let badgeClass = "badge-pending";
+                        if (record.status === "Aprobada") badgeClass = "badge-success";
+                        if (record.status === "Reprobada") badgeClass = "badge-danger";
+
+                        const row = document.createElement("tr");
+                        row.setAttribute("data-materia", materia.toLowerCase());
+                        row.setAttribute("data-status", record.status);
+
+                        row.innerHTML = `
+                            <td style="font-weight:500;">${materia}</td>
+                            <td>
+                                <input type="number" class="grade-input" min="0" max="100" value="${record.grade}"
+                                    oninput="if(this.value>100)this.value=100; if(this.value<0)this.value=0;" id="input-${matId}">
+                            </td>
+                            <td><span id="badge-${matId}" class="badge ${badgeClass}">${record.status}</span></td>
+                            <td id="date-${matId}" style="font-size:0.85rem; color:var(--text-muted);">${record.date}</td>
+                            <td>
+                                <button class="btn btn-primary" style="padding:0.4rem 0.75rem; font-size:0.8rem;"
+                                    onclick="app.saveGrade('${matId}', '${materia.replace(/'/g, "\\'")}', ${s.ano}, ${s.sem})">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+
+                    semContent.appendChild(table);
+                    semAccordion.appendChild(semHeader);
+                    semAccordion.appendChild(semContent);
+                    currentYearDiv.appendChild(semAccordion);
+
+                    semHeader.addEventListener("click", () => {
+                        semContent.classList.toggle("active");
+                        const icon = semHeader.querySelector("i");
+                        icon.classList.toggle("fa-chevron-down");
+                        icon.classList.toggle("fa-chevron-up");
+                    });
+                });
+            }
+
+            // LOGICA PARA GUARDAR CALIFICACIONES
+            async saveGrade(matId, name, year, semester) {
+                const inputEl = document.getElementById(`input-${matId}`);
+                let val = inputEl.value.trim();
+
+                if (val === "") {
+                    this.showToast("Introduce una nota válida.", "danger");
+                    return;
+                }
+
+                let grade = parseFloat(val);
+                if (isNaN(grade) || grade < 0 || grade > 100) {
+                    this.showToast("Nota fuera de rango (0-100).", "danger");
+                    return;
+                }
+
+                const status = grade >= 60 ? "Aprobada" : "Reprobada";
+                const dateString = new Date().toLocaleDateString();
+
+                const badge = document.getElementById(`badge-${matId}`);
+                badge.innerText = status;
+                badge.className = `badge ${status === 'Aprobada' ? 'badge-success' : 'badge-danger'}`;
+                document.getElementById(`date-${matId}`).innerText = dateString;
+                document.querySelector(`[id^="input-${matId}"]`).closest("tr").setAttribute("data-status", status);
+
+                const record = { grade, status, date: dateString, year, semester, name };
+                this.academicRecords[matId] = record;
+
+                document.getElementById("lbl-last-mod").innerText = "Guardando en la nube...";
+
+                try {
+                    await setDoc(doc(db, "users", this.currentUser.uid, "subjects", matId), record);
+                    this.showToast(`Guardado con éxito: ${name}`, "success");
+                    document.getElementById("lbl-last-mod").innerText = `Sincronizado hoy a las ${new Date().toLocaleTimeString()}`;
+                    this.calculateAcademicMetrics();
+                } catch (error) {
+                    this.showToast("Error al sincronizar con Firestore.", "danger");
+                }
+            }
+
+            // MÉTRICAS EN TIEMPO REAL Y GRÁFICOS
+            calculateAcademicMetrics() {
+                let totalSubjects = 0;
+                let passed = 0, failed = 0, pending = 0;
+                let sumGrades = 0, countedGrades = 0;
+
+                let yearSums = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                let yearCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                let semGradesMap = Array(11).fill(0).map(() => ({ sum: 0, count: 0 }));
+
+                PENSUM_DATA.forEach(s => {
+                    s.materias.forEach(m => {
+                        totalSubjects++;
+                        const matId = sanitizeId(m);
+                        const record = this.academicRecords[matId];
+
+                        if (record && record.grade !== "") {
+                            let g = parseFloat(record.grade);
+                            sumGrades += g;
+                            countedGrades++;
+
+                            if (g >= 60) passed++; else failed++;
+
+                            yearSums[s.ano] += g;
+                            yearCounts[s.ano]++;
+
+                            semGradesMap[s.sem].sum += g;
+                            semGradesMap[s.sem].count++;
+                        } else {
+                            pending++;
+                        }
+                    });
+                });
+
+                const gpa = countedGrades > 0 ? (sumGrades / countedGrades).toFixed(2) : "0.0";
+                document.getElementById("kpi-gpa").innerText = gpa;
+                document.getElementById("kpi-passed").innerText = passed;
+                document.getElementById("kpi-failed").innerText = failed;
+                document.getElementById("kpi-pending").innerText = pending;
+
+                const progressPercent = totalSubjects > 0 ? Math.round((passed / totalSubjects) * 100) : 0;
+                document.getElementById("progress-fill").style.width = `${progressPercent}%`;
+                document.getElementById("lbl-progress-percent").innerText = `${progressPercent}%`;
+                document.getElementById("lbl-progress-text").innerText = `Has completado el ${progressPercent}% de la carrera de Arquitectura.`;
+
+                for (let y = 1; y <= 5; y++) {
+                    const avgEl = document.getElementById(`year-avg-${y}`);
+                    if (avgEl) {
+                        const yAvg = yearCounts[y] > 0 ? (yearSums[y] / yearCounts[y]).toFixed(1) : "--";
+                        avgEl.innerText = `Promedio: ${yAvg}`;
+                    }
+                }
+
+                this.renderCharts(semGradesMap, passed, failed, pending);
+            }
+
+            renderCharts(semMap, passed, failed, pending) {
+                const ctxSem = document.getElementById("chart-semesters").getContext("2d");
+                const ctxDist = document.getElementById("chart-distribution").getContext("2d");
+
+                const semLabels = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"];
+                const semAverages = semMap.slice(1, 11).map(s => s.count > 0 ? (s.sum / s.count).toFixed(1) : 0);
+
+                if (this.charts.semesters) this.charts.semesters.destroy();
+                if (this.charts.dist) this.charts.dist.destroy();
+
+                this.charts.semesters = new Chart(ctxSem, {
+                    type: "line",
+                    data: {
+                        labels: semLabels,
+                        datasets: [{
+                            label: "Evolución de Promedio Semestral",
+                            data: semAverages,
+                            borderColor: "#2563eb",
+                            backgroundColor: "rgba(37,99,235,0.1)",
+                            tension: 0.3,
+                            fill: true
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+
+                this.charts.dist = new Chart(ctxDist, {
+                    type: "doughnut",
+                    data: {
+                        labels: ["Aprobadas", "Reprobadas", "Pendientes"],
+                        datasets: [{
+                            data: [passed, failed, pending],
+                            backgroundColor: ["#10b981", "#ef4444", "#94a3b8"]
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            }
+
+            // FILTROS EN TIEMPO REAL
+            filterGrid() {
+                const query = document.getElementById("txt-search").value.toLowerCase();
+                const statusFilter = document.getElementById("sel-filter-status").value;
+                const rows = document.querySelectorAll("tbody tr");
+
+                rows.forEach(row => {
+                    const name = row.getAttribute("data-materia");
+                    const status = row.getAttribute("data-status");
+
+                    const matchQuery = name.includes(query);
+                    const matchStatus = (statusFilter === "all") || (status === statusFilter);
+
+                    row.style.display = (matchQuery && matchStatus) ? "" : "none";
+                });
+            }
+
+            // EXPORTACIONES
+            exportData(type) {
+                if (type === 'xlsx') {
+                    const wsData = [["Asignatura", "Nota", "Estado", "Fecha de Aprobación"]];
+                    Object.values(this.academicRecords).forEach(r => {
+                        wsData.push([r.name, r.grade, r.status, r.date]);
+                    });
+                    const wb = XLSX.utils.book_new();
+                    const ws = XLSX.utils.aoa_to_sheet(wsData);
+                    XLSX.utils.book_append_sheet(wb, ws, "Historial Académico");
+                    XLSX.writeFile(wb, "SGA_Pensum_Arquitectura.xlsx");
+                    this.showToast("Excel exportado correctamente.", "success");
+                }
+                else if (type === 'pdf') {
+                    const { jsPDF } = window.jspdf;
+                    const docPdf = new jsPDF();
+                    docPdf.text("Expediente e Historial de Pensum - Arquitectura", 14, 15);
+
+                    const body = Object.values(this.academicRecords).map(r => [r.name, r.grade, r.status, r.date]);
+                    docPdf.autoTable({
+                        head: [["Asignatura", "Nota", "Estado", "Fecha"]],
+                        body: body,
+                        startY: 25
+                    });
+                    docPdf.save("SGA_Syllabus_Report.pdf");
+                    this.showToast("PDF generado exitosamente.", "success");
+                }
+            }
+
+            // COPIAS DE SEGURIDAD LOCALES (JSON)
+            triggerBackup() {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(this.academicRecords));
+                const downloadAnchor = document.createElement('a');
+                downloadAnchor.setAttribute("href", dataStr);
+                downloadAnchor.setAttribute("download", "Backup_Pensum_Arquitectura.json");
+                document.body.appendChild(downloadAnchor);
+                downloadAnchor.click();
+                downloadAnchor.remove();
+                this.showToast("Respaldo JSON descargado.", "success");
+            }
+
+            // UTILIDADES: TEMAS Y TOASTS
+            toggleTheme() {
+                const current = document.documentElement.getAttribute("data-theme");
+                const target = current === "light" ? "dark" : "light";
+                document.documentElement.setAttribute("data-theme", target);
+            }
+
+            showToast(msg, type = "success") {
+                const container = document.getElementById("toast-container");
+                const toast = document.createElement("div");
+                toast.className = `toast toast-${type}`;
+                toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'}"></i> ${msg}`;
+                container.appendChild(toast);
+                setTimeout(() => { toast.remove(); }, 3500);
+            }
+        }
+
+        window.app = new ArchitectureSyllabusApp();
+    </script>
+</body>
+</html>
